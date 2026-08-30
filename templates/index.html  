@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animal Detection App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐾</text></svg>">
+    <style>
+        /* Custom scrollbar for a better look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-300 font-sans">
+
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-96 bg-slate-800 border-r border-slate-700 p-6 flex flex-col space-y-8">
+            <header class="text-center">
+                <h1 class="text-3xl font-bold text-sky-400 mb-1">🐾 Animal Detection</h1>
+                <p class="text-sm text-slate-400">AI-Powered Video Analysis</p>
+            </header>
+
+            <!-- Control Panel -->
+            <div class="flex-grow flex flex-col space-y-6 overflow-y-auto pr-2">
+                <!-- YouTube Download -->
+                <div class="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
+                    <h3 class="font-semibold text-lg mb-3">1. Download from YouTube</h3>
+                    <form id="download-form" class="space-y-3">
+                        <input type="text" id="youtube-url" placeholder="YouTube Video URL" required class="w-full p-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="submit" class="w-full py-2 px-4 bg-sky-600 hover:bg-sky-700 rounded-md font-semibold transition-colors flex items-center justify-center space-x-2">
+                            <span>📥</span><span>Download</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Local Upload -->
+                <div class="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
+                    <h3 class="font-semibold text-lg mb-3">2. Upload Local Video</h3>
+                    <form id="upload-form" enctype="multipart/form-data" class="space-y-3">
+                        <input type="file" id="video-file" accept="video/*" required class="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-violet-500 file:text-violet-50 hover:file:bg-violet-600">
+                        <button type="submit" class="w-full py-2 px-4 bg-violet-600 hover:bg-violet-700 rounded-md font-semibold transition-colors flex items-center justify-center space-x-2">
+                            <span>📤</span><span>Upload</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Video Analysis -->
+                <div class="bg-slate-900/50 p-4 rounded-lg border border-slate-700 flex-grow flex flex-col">
+                    <h3 class="font-semibold text-lg mb-3">3. Analyze Video</h3>
+                    <p class="text-sm text-slate-400 mb-3">List se ek video chunein:</p>
+                    <div id="video-list" class="flex-grow overflow-y-auto bg-slate-800 rounded-md p-2">
+                        {% if videos %}
+                            <ul class="space-y-1">
+                                {% for video in videos %}
+                                    <li><a href="#" class="video-link block p-2 text-sky-400 hover:bg-slate-700 rounded-md transition-colors text-sm truncate" data-filename="{{ video }}">{{ video }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="text-slate-500 italic text-sm p-2">Koi video uplabdh nahi hai.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <footer class="text-center text-xs text-slate-500 pt-4">
+                <p>Built with Flask & YOLOv8</p>
+            </footer>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-8 flex flex-col items-center justify-center">
+            <div id="status-message" class="w-full max-w-4xl p-4 mb-4 rounded-md text-center bg-sky-900/50 border border-sky-400/50">
+                Detection shuru karne ke liye sidebar se ek video chunein.
+            </div>
+            <div class="w-full max-w-4xl bg-black border border-slate-700 rounded-lg overflow-hidden shadow-2xl shadow-black/50">
+                <img id="video-stream" src="" alt="Video Stream" class="w-full h-auto hidden">
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const downloadForm = document.getElementById('download-form');
+            const uploadForm = document.getElementById('upload-form');
+            const videoStream = document.getElementById('video-stream');
+            const statusMessage = document.getElementById('status-message');
+
+            const setStatus = (message, type) => {
+                statusMessage.textContent = message;
+                statusMessage.className = 'w-full max-w-4xl p-4 mb-4 rounded-md text-center ';
+                if (type === 'info') {
+                    statusMessage.classList.add('bg-sky-900/50', 'border', 'border-sky-400/50');
+                } else if (type === 'success') {
+                    statusMessage.classList.add('bg-emerald-900/50', 'border', 'border-emerald-400/50', 'text-emerald-300');
+                } else if (type === 'error') {
+                    statusMessage.classList.add('bg-red-900/50', 'border', 'border-red-400/50', 'text-red-300');
+                }
+            };
+
+            // --- Handle Video Selection ---
+            document.querySelectorAll('.video-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const filename = e.target.dataset.filename;
+                    videoStream.src = `/video_feed/${filename}`;
+                    videoStream.classList.remove('hidden');
+                    setStatus(`🎥 Video '${filename}' process ho raha hai...`, 'info');
+                });
+            });
+
+            // --- Handle YouTube Download ---
+            downloadForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const url = document.getElementById('youtube-url').value;
+                setStatus('Downloading video... Please wait.', 'info');
+
+                const response = await fetch('/download', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    setStatus('✅ Download safaltapurvak pura hua! Page refresh ho raha hai...', 'success');
+                    setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    setStatus(`Error: ${result.error}`, 'error');
+                }
+            });
+
+            // --- Handle Local File Upload ---
+            uploadForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fileInput = document.getElementById('video-file');
+                if (fileInput.files.length === 0) {
+                    setStatus('Please select a file to upload.', 'error');
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                setStatus('Uploading video...', 'info');
+
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    setStatus('✅ Upload safaltapurvak pura hua! Page refresh ho raha hai...', 'success');
+                    setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    setStatus(`Error: ${result.error}`, 'error');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+
